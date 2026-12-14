@@ -195,8 +195,13 @@ export async function onRequest(body, ctx) {
     turnLimit: opts.turnLimit, messages: body.messages.length })
   if (!opts.enabled) return undefined
   // Unknown protocol: leave alone rather than guess the message shape.
-  if (ctx && ctx.protocol && ctx.protocol !== "openai-chat") {
-    debugLog(ctx, opts, { stage: "protocol-skip", protocol: ctx.protocol })
+  // Real magpie sends "chat" (verified 2026-12-14 via debug log), newer
+  // builds may say "openai-chat". Accept both; skip protocols whose message
+  // shape differs (anthropic tool_result, responses API, ...).
+  const protocol = ctx && typeof ctx.protocol === "string" ? ctx.protocol : ""
+  const chatShaped = protocol === "" || protocol === "chat" || protocol === "openai-chat"
+  if (!chatShaped) {
+    debugLog(ctx, opts, { stage: "protocol-skip", protocol })
     return undefined
   }
 

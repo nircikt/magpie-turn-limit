@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- 修复：真实 magpie 传 `ctx.protocol = "chat"`（不是 `openai-chat`），旧白名单把全部请求放行导致从不压缩。现在接受 `chat` / `openai-chat` / 空值，其余协议（anthropic 等）仍跳过。
+
 ## 0.2.1
 
 - 新增 debug 选项：把 hooks 每次调用的 stage/protocol/options 写入 archive/_debug/hook-YYYY-MM-DD.jsonl，用于确认 magpie 是否真正加载并调用了本插件。

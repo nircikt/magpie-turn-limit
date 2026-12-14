@@ -1,6 +1,6 @@
 {
   "name": "magpie-turn-limit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "magpie hook plugin: N-turn automatic context compaction for every agent (request-level, keeps recent turns verbatim)",
   "type": "module",
   "main": "./src/index.ts",
