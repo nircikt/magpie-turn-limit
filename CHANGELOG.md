@@ -1,0 +1,8 @@
+# Changelog
+
+## 0.1.0
+
+- 初始版本：magpie hooks 插件，N 轮请求级自动上下文压缩。
+- 按会话计 assistant 模型回复数；阈值触发后保留 system + 最近 N 轮原文，折叠早期消息为摘要。
+- 工具调用配对安全、未知协议放行、默认关闭需显式 compressEnabled:true。
+- 5 个单测通过（node 实测）；行为验证保留最近 N 轮原文。

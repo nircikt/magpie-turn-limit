@@ -1,0 +1,48 @@
+{
+  "name": "magpie-turn-limit",
+  "version": "0.1.0",
+  "description": "magpie hook plugin: N-turn automatic context compaction for every agent (request-level, keeps recent turns verbatim)",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "magpie": {
+    "name": "Turn Limit",
+    "hooks": "./src/context.hooks.ts",
+    "options": {
+      "compressEnabled": true,
+      "turnLimit": 100,
+      "retainTurns": 8,
+      "summaryMaxChars": 1200
+    }
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.11.0",
+    "bun": ">=1.4.0"
+  },
+  "license": "MIT",
+  "keywords": [
+    "magpie-plugin",
+    "magpie",
+    "context",
+    "compaction",
+    "turn-limit",
+    "hooks"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nircikt/magpie-turn-limit.git"
+  },
+  "homepage": "https://github.com/nircikt/magpie-turn-limit#readme",
+  "bugs": {
+    "url": "https://github.com/nircikt/magpie-turn-limit/issues"
+  },
+  "author": "nircikt"
+}
