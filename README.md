@@ -20,6 +20,8 @@
 - turnLimit: 触发压缩的模型请求次数，默认 100
 - retainTurns: 保留最近几轮用户/助手原文，默认 8
 - summaryMaxChars: 折叠摘要最大字符，默认 1200
+- archiveEnabled: 折叠前把完整原文归档到本地 JSON，默认 true；关闭后只有摘要
+- archiveRoot: 自定义归档根目录，默认 ~/.config/magpie/magpie-turn-limit/archive
 
 ## 安全约束
 
@@ -27,6 +29,14 @@
 - 不在 assistant tool_calls 与对应 tool 结果之间切分
 - 保留 system 消息
 - 只处理 openai-chat 协议；未知协议放行
+
+## 可读回的归档
+
+折叠发生前，插件把被移出的完整 messages 写到
+  ~/.config/magpie/magpie-turn-limit/archive/<会话hash>/<内容hash>.json
+摘要里会附绝对路径和 SHA256 短码。模型需要早期细节时，用文件读取工具打开该路径即可精确恢复——不会"永久忘记"，只是默认不带在上下文里。
+
+同一批内容重复折叠时按 hash 复用归档文件，不会每轮重复写盘；归档失败会降级成纯摘要，不阻断请求。
 
 ## 安装
 

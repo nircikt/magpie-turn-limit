@@ -9,8 +9,8 @@
 export const MagpieTurnLimit = async () => ({
   _internal: {
     plugin: "magpie-turn-limit",
-    version: "0.1.0",
-    defaults: { turnLimit: 100, retainTurns: 8, summaryMaxChars: 1200 },
+    version: "0.2.0",
+    defaults: { turnLimit: 100, retainTurns: 8, summaryMaxChars: 1200, archiveEnabled: true },
     hooks: "./src/context.hooks.ts",
   },
 })

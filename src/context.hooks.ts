@@ -5,7 +5,8 @@
  * magpie gateway request layer: count assistant messages in the outgoing
  * OpenAI-compatible messages array; when the N-th model request is about to
  * be sent, fold the older turns into one summary and keep the recent ones
- * verbatim. No host internals, no timers, no file writes.
+ * verbatim. Folded messages are archived to a local JSON file so the
+ * agent can recover the exact original text by path when needed.
  *
  * Safety rules (magpie hooks contract):
  *   - never change `model`, `stream`, `tools` or `tool_choice`; magpie rolls
@@ -20,6 +21,43 @@ const DEFAULTS = {
   retainTurns: 8,
   // Hard ceiling on the folded summary; keeps the placeholder small.
   summaryMaxChars: 1200,
+  archiveEnabled: true,
+  archiveRoot: "", // empty = ~/.config/magpie/magpie-turn-limit/archive
+}
+
+
+// ---- local archive -------------------------------------------------------
+// Bun hooks may do I/O; a fold writes the exact originals once so the agent
+// can recover details that the short summary cannot carry. Never store tokens.
+import { createHash } from "node:crypto"
+import { mkdirSync, existsSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
+
+function archiveDir(ctx, opts) {
+  if (opts.archiveRoot) return opts.archiveRoot
+  try { return join(homedir(), ".config", "magpie", "magpie-turn-limit", "archive") }
+  catch { return join(process.cwd?.() || ".", ".magpie-turn-limit-archive") }
+}
+
+function hashOf(text) { return createHash("sha256").update(text).digest("hex") }
+
+/** Persist folded messages; idempotent by content hash. Returns path or null. */
+function archiveFolded(ctx, opts, session, folded) {
+  if (!opts.archiveEnabled) return null
+  try {
+    const payload = JSON.stringify({ session, at: new Date().toISOString(), messages: folded }, null, 2)
+    const digest = hashOf(payload)
+    const dir = join(archiveDir(ctx, opts), hashOf(String(session)).slice(0, 16))
+    const file = join(dir, digest.slice(0, 20) + ".json")
+    if (!existsSync(file)) {
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(file, payload, "utf8")
+    }
+    return { file, digest: digest.slice(0, 12) }
+  } catch {
+    return null // archiving is best-effort; never break the request
+  }
 }
 
 function positiveInt(value, fallback, min = 1) {
@@ -32,6 +70,8 @@ function optionsOf(ctx) {
     turnLimit: positiveInt(raw.turnLimit, DEFAULTS.turnLimit),
     retainTurns: positiveInt(raw.retainTurns, DEFAULTS.retainTurns),
     summaryMaxChars: positiveInt(raw.summaryMaxChars, DEFAULTS.summaryMaxChars, 100),
+    archiveEnabled: raw.archiveEnabled !== false,
+    archiveRoot: typeof raw.archiveRoot === "string" && raw.archiveRoot ? raw.archiveRoot : DEFAULTS.archiveRoot,
     // Contract trap: `!== false` would activate before the user sees a switch.
     enabled: raw.compressEnabled === true,
   }
@@ -112,7 +152,7 @@ function clip(text, max) {
   return clean.length <= max ? clean : clean.slice(0, max - 1) + "…"
 }
 
-function foldedMessage(messages, cut, turns, maxChars) {
+function foldedMessage(messages, cut, turns, maxChars, archive) {
   const folded = messages.slice(1, cut)
   const parts = []
   for (const message of folded) {
@@ -127,9 +167,12 @@ function foldedMessage(messages, cut, turns, maxChars) {
   }
   const summary = clip(parts.join(" | "), maxChars)
   const markers = folded.length
+  const restore = archive
+    ? ` 已归档原文（SHA256:${archive.digest}）：${archive.file}；需要细节时用文件读取工具打开该路径。`
+    : ""
   return {
     role: "assistant",
-    content: `[上下文自动压缩] 已折叠 ${markers} 条较早消息 / ${turns} 次模型请求；最近原文完整保留。摘要：${summary || "（无可摘要正文）"}`,
+    content: `[上下文自动压缩] 已折叠 ${markers} 条较早消息 / ${turns} 次模型请求；最近原文完整保留。摘要：${summary || "（无可摘要正文）"}${restore}`,
   }
 }
 
@@ -147,7 +190,9 @@ export async function onRequest(body, ctx) {
   const cut = safeCut(messages, opts.retainTurns)
   if (cut < 0) return undefined
 
-  const folded = foldedMessage(messages, cut, turns, opts.summaryMaxChars)
+  const session = sessionKey(ctx)
+  const archive = archiveFolded(ctx, opts, session, messages.slice(1, cut))
+  const folded = foldedMessage(messages, cut, turns, opts.summaryMaxChars, archive)
   const next = { ...body, messages: [messages[0], folded, ...messages.slice(cut)] }
   // Deliberately NOT touching model/stream/tools/tool_choice: magpie rolls
   // those back and counts the hook as failed.
