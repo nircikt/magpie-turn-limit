@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- 新增 debug 选项：把 hooks 每次调用的 stage/protocol/options 写入 archive/_debug/hook-YYYY-MM-DD.jsonl，用于确认 magpie 是否真正加载并调用了本插件。
+
 ## 0.2.0
 
 - 新增本地可逆归档：折叠前把完整原文写盘，摘要附绝对路径与 SHA256 短码，agent 可随时精确恢复。

@@ -60,6 +60,16 @@ function archiveFolded(ctx, opts, session, folded) {
   }
 }
 
+function debugLog(ctx, opts, entry) {
+  if (!opts.debug) return
+  try {
+    const dir = join(archiveDir(ctx, opts), "_debug")
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, "hook-" + new Date().toISOString().slice(0, 10) + ".jsonl")
+    writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n", { flag: "a" })
+  } catch { /* diagnostics must never break the request */ }
+}
+
 function positiveInt(value, fallback, min = 1) {
   return Number.isSafeInteger(value) && value >= min ? value : fallback
 }
@@ -72,6 +82,7 @@ function optionsOf(ctx) {
     summaryMaxChars: positiveInt(raw.summaryMaxChars, DEFAULTS.summaryMaxChars, 100),
     archiveEnabled: raw.archiveEnabled !== false,
     archiveRoot: typeof raw.archiveRoot === "string" && raw.archiveRoot ? raw.archiveRoot : DEFAULTS.archiveRoot,
+    debug: raw.debug === true,
     // Contract trap: `!== false` would activate before the user sees a switch.
     enabled: raw.compressEnabled === true,
   }
@@ -179,9 +190,15 @@ function foldedMessage(messages, cut, turns, maxChars, archive) {
 export async function onRequest(body, ctx) {
   if (!body || !Array.isArray(body.messages)) return undefined
   const opts = optionsOf(ctx)
+  debugLog(ctx, opts, { stage: "enter", protocol: ctx && ctx.protocol, model: ctx && ctx.model,
+    optionKeys: ctx && ctx.options ? Object.keys(ctx.options) : null, enabled: opts.enabled,
+    turnLimit: opts.turnLimit, messages: body.messages.length })
   if (!opts.enabled) return undefined
   // Unknown protocol: leave alone rather than guess the message shape.
-  if (ctx && ctx.protocol && ctx.protocol !== "openai-chat") return undefined
+  if (ctx && ctx.protocol && ctx.protocol !== "openai-chat") {
+    debugLog(ctx, opts, { stage: "protocol-skip", protocol: ctx.protocol })
+    return undefined
+  }
 
   const messages = body.messages
   const turns = assistantTurns(messages)
@@ -192,6 +209,7 @@ export async function onRequest(body, ctx) {
 
   const session = sessionKey(ctx)
   const archive = archiveFolded(ctx, opts, session, messages.slice(1, cut))
+  debugLog(ctx, opts, { stage: "compress", turns, cut, archivePath: archive ? archive.file : null })
   const folded = foldedMessage(messages, cut, turns, opts.summaryMaxChars, archive)
   const next = { ...body, messages: [messages[0], folded, ...messages.slice(cut)] }
   // Deliberately NOT touching model/stream/tools/tool_choice: magpie rolls
